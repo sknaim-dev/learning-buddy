@@ -55,11 +55,21 @@ pre{background:var(--code);border-radius:8px;padding:8px 10px;margin:6px 0;font-
 .stats b{font-size:22px;display:block;color:var(--head)}
 .hidden{display:none}
 @media (prefers-reduced-motion:no-preference){.msg{animation:pop .18s ease-out}@keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}
+/* teal theme */
+.appbar{background:#0F766E;color:#fff}
+.card:has(.bar){background:#134E4A;border-color:#2DD4BF;color:#fff}
+.card:has(.bar) .muted{color:#CCFBF1}
+.card .bar{background:rgba(255,255,255,.22)}.card .bar i{background:#5EEAD4}
+.ask input{background:#fff;color:#111827;border:2px solid #2DD4BF}
+.ask input::placeholder{color:#4B5563}
+.nav{background:#0F766E;border-top:0}
+.nav button{color:#CCFBF1}
+.nav button[aria-current="page"]{color:#fff;box-shadow:inset 0 -4px 0 #fff}
 </style>
 </head>
 <body>
 <div class="top">
-  <div><h1>Learning Buddy: AI Chat Tutor</h1><small>Prototype with sample data. Doubts and replies are shared through a test database. Don’t type personal details.</small></div>
+  <div><h1>Learning Buddy: AI Chat Tutor (simulated)</h1><small>Prototype with sample data. Doubts and replies are shared through a test database. Don’t type personal details.</small></div>
   <div class="row" style="align-items:center">
         <button class="link" id="reset">Restart my screen</button>
   </div>
@@ -78,15 +88,15 @@ firebase.initializeApp({apiKey:"AIzaSyChk3yVX9s3jGRKno0JzuFDtgmMTkwKctE",authDom
 const DB=firebase.database().ref('doubts');
 const S={role:'learner',screen:'home',chat:[],doubts:[],err:'',pending:null,answered:0};
 const ANS=[
-['What is C?',/what is c\b/i,'C is a general-purpose compiled programming language.','A compiler turns your code into a program the computer can run.','gcc main.c -o main\n./main','First line compiles, second runs.','Lesson 1: introduction','C is how you give the computer exact instructions; the compiler translates them.'],
-['Why do we need main()?',/main/i,'Every C program starts running at main().','return 0 tells the system it finished successfully.','int main(void) {\n    return 0;\n}','Runs and exits with no errors.','Lesson 1: program structure','main is the front door of your program.'],
+['What is C?',/what is c(?![\w+#])/i,'C is a general-purpose compiled programming language.','A compiler turns your code into a program the computer can run.','gcc main.c -o main\n./main','First line compiles, second runs.','Lesson 1: introduction','C is how you give the computer exact instructions; the compiler translates them.'],
+['Why do we need main()?',/\bmain\b/i,'Every C program starts running at main().','return 0 tells the system it finished successfully.','int main(void) {\n    return 0;\n}','Runs and exits with no errors.','Lesson 1: program structure','main is the front door of your program.'],
 ['What is a variable?',/variable/i,'A variable is a named place to store a value.','In C you must give its type first.','int age = 18;','age holds 18.','Lesson 2: variables','Think of a labelled box.'],
 ['What are data types?',/data\s*type/i,'A data type says what kind of value is stored.','Common ones are int, float, double and char.','int n = 5;\nfloat price = 9.5f;\nchar grade = \'A\';','Three values of three types.','Lesson 2: data types','Different boxes for different things.'],
-['How do I use printf?',/printf|print/i,'printf shows text on the screen.','Use %d for an int and \\n for a new line.','printf("Age: %d\\n", 18);','Output: Age: 18','Lesson 2: output','Write a sentence with blanks, then fill the blanks.'],
+['How do I use printf?',/\bprint(f|ing)?\b/i,'printf shows text on the screen.','Use %d for an int and \\n for a new line.','printf("Age: %d\\n", 18);','Output: Age: 18','Lesson 2: output','Write a sentence with blanks, then fill the blanks.'],
 ['How do I use scanf?',/scanf|input/i,'scanf reads what the user types.','Put & before an int variable so scanf can store into it.','int n;\nscanf("%d", &n);','Typing 7 makes n equal to 7.','Lesson 2: input','& tells scanf where the box is.'],
 ['What is an if else statement?',/\bif\b|else/i,'if runs a block when a condition is true.','else runs when it is false.','int m = 40;\nif (m >= 35) puts("Pass");\nelse puts("Fail");','Output: Pass','Lesson 3: decisions','It is a fork in the road.'],
-['What is a for loop?',/for[\s-]*loop/i,'A for loop repeats a block a set number of times.','It has a start, a condition and an update.','for (int i = 0; i < 3; i++)\n    printf("%d ", i);','Output: 0 1 2','Lesson 4: for loops','Like doing one push-up for each count.'],
 ['Why does my loop never stop?',/never\s*stop|infinite|forever/i,'A loop runs while its condition is true.','If i never changes, the condition never becomes false.','int i = 0;\nwhile (i < 3) {\n    printf("%d ", i);\n    i++;\n}','Without i++ it runs forever.','Lesson 4: while loops','A tap keeps running until you turn it off.'],
+['What is a for loop?',/for[\s-]*loop/i,'A for loop repeats a block a set number of times.','It has a start, a condition and an update.','for (int i = 0; i < 3; i++)\n    printf("%d ", i);','Output: 0 1 2','Lesson 4: for loops','Like doing one push-up for each count.'],
 ['What is a pointer?',/pointer/i,'A pointer stores the address of a variable.','& gets an address and * reads the value there.','int x = 5;\nint *p = &x;\nprintf("%d", *p);','Output: 5','Lesson 7: pointers','It is a house address, not the house.']
 ].map(([q,k,a,b,code,out,src,simple])=>({q,k,steps:[a,b],code,out,src,simple,next:'the next lesson'}));
 let ME;try{ME=localStorage.getItem('lbid')}catch(e){}
@@ -103,11 +113,12 @@ function ask(text){
   const a=ANS.find(x=>x.k.test(text));
   if(a){S.answered++;S.chat.push({t:'b',ans:a})}
   else{S.chat.push({t:'b',unsure:true,q:text})}
+  const box=$('q');if(box)box.value='';
   render();
 }
 function sendFaculty(q,idx){
   S.chat[idx].sent=true;
-  S.chat.push({t:'b',plain:'Sent to faculty. You’ll see their reply under Doubts.'});
+  S.chat.push({t:'b',plain:'Sent to faculty. Faculty will reply soon. You’ll see it under Doubts.'});
   DB.push({text:q,status:'Waiting for faculty',reply:'',by:ME}).catch(()=>{S.chat[idx].sent=false;S.chat.pop();alert('Could not send. Check your internet and try again.');render()});
   render();
 }
@@ -177,8 +188,8 @@ function draw(){
       DB.child(k).update({reply:v,status:'Replied'}).catch(()=>alert('Could not send the reply. Try again.'))});
   }
 }
-$('n-home').onclick=()=>{S.screen='home';render()};$('n-chat').onclick=()=>{S.screen='chat';render()};$('n-doubts').onclick=()=>{S.screen='doubts';render()};
-$('reset').onclick=()=>{Object.assign(S,{screen:'home',chat:[],err:''});render()};
+if(S.role==='learner'){$('n-home').onclick=()=>{S.screen='home';render()};$('n-chat').onclick=()=>{S.screen='chat';render()};$('n-doubts').onclick=()=>{S.screen='doubts';render()};
+$('reset').onclick=()=>{Object.assign(S,{screen:'home',chat:[],err:''});render()};}
 DB.on('value',snap=>{const all=[];snap.forEach(c=>{all.push({key:c.key,...c.val()})});
   S.doubts=all.filter(d=>S.role==='faculty'||d.by===ME);render()},
   ()=>alert('Cannot reach the database. Check the Firebase rules.'));
